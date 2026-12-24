@@ -1,0 +1,17 @@
+{
+  "name": "gravkit",
+  "version": "0.1.0",
+  "description": "Gravity survey corrections in JavaScript: drift, normal gravity, free air and Bouguer anomalies.",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": "./src/index.js",
+  "files": ["src"],
+  "scripts": {
+    "test": "node --test",
+    "example": "node examples/basic.js"
+  },
+  "keywords": ["geophysics", "gravity", "bouguer", "free air", "geoscience"],
+  "author": "Adesanya Emmanuel",
+  "license": "MIT",
+  "engines": { "node": ">=18" }
+}
