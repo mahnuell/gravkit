@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gravity survey calculator</title>
+<meta name="claude:search" content="A calculator that turns raw gravimeter readings into Bouguer anomalies. Paste stations, set the base readings and density, and see an anomaly profile above the ground surface, the working for each station and a results table. Laterite red and white, made for geophysics students. Also called a gravity reduction or Bouguer correction tool.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a110d);--ink:light-dark(#221611,#f6ebe5);--soft:light-dark(#6a554b,#c4aea3);--rule:light-dark(#dfd2cb,#4a352b);--earth:light-dark(#a83f22,#8a3219);--line:light-dark(#0b5c6b,#6fcfdd);--panel:light-dark(#f8efea,#271a14);--bad:light-dark(#9c1c1c,#ffb0a3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{line-height:1.1;margin:0;font-weight:700}h1{font-size:clamp(32px,6vw,48px)}h2{font-size:24px}
+p{margin:8px 0;max-width:68ch}
+.band{padding:28px max(5vw,16px)}.in{max-width:1240px;margin:auto}
+:focus-visible{outline:3px solid var(--line);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--earth);color:#fff}header p{margin-bottom:0}
+#chart{display:block;width:100%;height:380px;cursor:pointer}
+#chart text{font:500 13px Barlow,system-ui,sans-serif;fill:var(--ink)}
+#chart .q{fill:var(--soft)}
+#note{color:var(--soft);margin:12px 0 0}
+</style>
+<header class="band"><div class="in">
+<h1>Gravity survey calculator</h1>
+<p>Turn gravimeter readings into Bouguer anomalies and see the working for every station.</p>
+</div></header>
+<section class="band" style="padding-bottom:0"><div class="in">
+<p id="note"></p>
+<svg id="chart" role="img" aria-label="Bouguer anomaly profile above the ground surface"></svg>
+</div></section>
+
+<style>
+.two{display:grid;gap:36px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){.two{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+label{display:block;font-weight:600;margin-top:14px}
+.hint{color:var(--soft);font-size:15px;margin:2px 0 6px}
+input,select,textarea,button{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--soft);border-radius:6px;padding:9px 12px;min-height:44px;width:100%}
+textarea{min-height:230px;font:15px/1.6 ui-monospace,Menlo,Consolas,monospace;font-size:16px;white-space:pre;overflow:auto;resize:vertical}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+.grid label{display:flex;flex-direction:column;justify-content:space-between;gap:4px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+button{width:auto;font-weight:600;cursor:pointer}button.main{background:var(--earth);color:#fff;border-color:var(--earth)}
+#problems{color:var(--bad);font-weight:500;margin:12px 0 0;padding-left:20px}#problems:empty{display:none}
+#work{background:var(--panel);padding:4px 18px 18px;margin-top:14px}
+#work div{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--rule)}
+#work small{display:block;color:var(--soft);font-size:14px}
+#work b{font-variant-numeric:tabular-nums;white-space:nowrap}
+#work .ans{border:0;font-size:22px;font-weight:700;padding-bottom:0}
+</style>
+<section class="band"><div class="in two">
+<div>
+<h2>Your survey</h2>
+<label for="rows">Stations</label>
+<p class="hint" id="rowhint">One per line: name, latitude, height (m), time, reading (mGal). You can paste straight from a spreadsheet.</p>
+<textarea id="rows" spellcheck="false" autocapitalize="off" aria-describedby="rowhint problems"></textarea>
+<ul id="problems" aria-live="polite"></ul>
+<div class="grid">
+<label>First base time<input id="t0" autocomplete="off"></label>
+<label>First base reading (mGal)<input id="r0" inputmode="decimal" autocomplete="off"></label>
+<label>Last base time<input id="t1" autocomplete="off"></label>
+<label>Last base reading (mGal)<input id="r1" inputmode="decimal" autocomplete="off"></label>
+<label>Absolute gravity at base (mGal)<input id="g0" inputmode="decimal" autocomplete="off"></label>
+<label>Rock density (g/cm³)<input id="rho" inputmode="decimal" autocomplete="off"></label>
+</div>
+<p class="hint">Times can be 09:30 or plain numbers such as 1.5. Use one style throughout.</p>
+<div class="row"><button id="example" type="button">Load example</button><button id="clear" type="button">Clear stations</button><button id="undo" type="button" hidden>Undo</button></div>
+</div>
+<div>
+<h2>Working</h2>
+<label for="pick">Station</label>
+<select id="pick"></select>
+<div id="work"></div>
+</div>
+</div></section>
+
+<style>
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--rule)}th:first-child,td:first-child{text-align:left}
+th{font-size:14px;line-height:1.25;vertical-align:bottom}td:last-child{font-weight:700}
+tbody tr{cursor:pointer}tr.on{background:var(--panel)}
+footer{background:var(--earth);color:#fff}footer a{color:#fff}
+@media(max-width:600px){table{font-size:14px}th,td{padding:10px 4px}}
+</style>
+<section class="band" style="padding-top:0"><div class="in">
+<h2>Results</h2>
+<table><thead><tr><th>Station</th><th>Height (m)</th><th>Observed (mGal)</th><th>Bouguer anomaly (mGal)</th></tr></thead><tbody id="out"></tbody></table>
+<div class="row"><button id="copy" class="main" type="button">Copy results</button><span id="said" role="status" style="align-self:center"></span></div>
+</div></section>
+<footer class="band"><div class="in">
+<p>For land stations above the datum. Drift is treated as linear. Terrain, tide and Earth curvature corrections are not included. Normal gravity uses GRS80, so answers can differ by about 1 mGal from the 1967 formula.</p>
+<p>Powered by <a href="https://github.com/mahnuell/gravkit">gravkit</a>, a free open source library.</p>
+</div></footer>
+
+<script type="module">
+import { processSurvey, driftCorrection, normalGravity, freeAirCorrection, bouguerCorrection } from "./src/index.js";
+{
+const $ = (id) => document.getElementById(id);
+const KEY = "gravkit.v1";
+const FIELDS = ["rows", "t0", "r0", "t1", "r1", "g0", "rho"];
+const EXAMPLE = {"rows":"ST1, 6.5, 41.2, 09:15, 2512.17\nST2, 6.5045, 44.6, 09:33, 2511.13\nST3, 6.509, 48.3, 09:51, 2508.83\nST4, 6.5135, 52.9, 10:09, 2504.65\nST5, 6.518, 57.4, 10:27, 2500.70\nST6, 6.5225, 55.1, 10:45, 2500.58\nST7, 6.527, 50.6, 11:03, 2503.79\nST8, 6.5315, 46.8, 11:21, 2508.26\nST9, 6.536, 43.5, 11:39, 2511.44","t0":"09:00","r0":"2500.00","t1":"12:00","r1":"2500.36","g0":"978100","rho":"2.67"};
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const fmt = (n, d = 2) => n.toFixed(d).replace(/^-(?=0\.?0*$)/, "").replace("-", "\u2212");
+let results = [];
+let picked = "";
+let before = null;
+
+// Accept a typed minus sign as well as the keyboard hyphen
+const num = (s) => {
+  const t = String(s).trim().replace("\u2212", "-");
+  return t === "" ? NaN : Number(t);
+};
+const clock = (s) => {
+  const m = String(s).trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (!m) return num(s);
+  if (+m[1] > 23 || +m[2] > 59 || +(m[3] || 0) > 59) return NaN;
+  return +m[1] + m[2] / 60 + (m[3] || 0) / 3600;
+};
+
+function parseRows(text, problems) {
+  const stations = [];
+  text.split(/\r?\n/).forEach((line, i) => {
+    if (!line.trim()) return;
+    let parts = line.includes("\t") ? line.split("\t") : line.includes(",") ? line.split(",") : line.trim().split(/\s+/);
+    parts = parts.map((p) => p.trim());
+    while (parts.length > 5 && parts.at(-1) === "") parts.pop();
+    const [name, a, b, t, r] = parts;
+    const s = { name, latitude: num(a), height: num(b), time: clock(t ?? ""), reading: num(r ?? "") };
+    if (i === 0 && parts.length >= 5 && [s.latitude, s.height, s.time, s.reading].every(Number.isNaN)) return; // header row
+    const where = `Line ${i + 1}`;
+    if (parts.length !== 5) return problems.push(`${where} needs 5 values but has ${parts.length}.`);
+    const bad = [["latitude", s.latitude], ["height", s.height], ["time", s.time], ["reading", s.reading]].filter(([, v]) => !Number.isFinite(v)).map(([k]) => k);
+    if (bad.length) return problems.push(`${where}: check the ${bad.join(" and ")}.`);
+    if (Math.abs(s.latitude) > 90) return problems.push(`${where}: latitude must be between 90 south and 90 north.`);
+    stations.push(s);
+  });
+  return stations;
+}
+
+function run() {
+  const problems = [];
+  const base = { absoluteGravity: num($("g0").value), start: { time: clock($("t0").value), reading: num($("r0").value) }, end: { time: clock($("t1").value), reading: num($("r1").value) } };
+  const density = num($("rho").value);
+  const stations = parseRows($("rows").value, problems);
+  let ok = true;
+  const fail = (m) => { problems.push(m); ok = false; };
+  if (![base.start.time, base.end.time, base.start.reading, base.end.reading].every(Number.isFinite)) fail("Fill in the time and reading for both base visits.");
+  else if (base.end.time <= base.start.time) fail("The last base time must be later than the first.");
+  if (!Number.isFinite(base.absoluteGravity)) fail("Enter the absolute gravity at the base.");
+  if (!(density > 0)) fail("Enter a rock density above zero.");
+  if (ok) {
+    const out = stations.filter((s) => s.time < base.start.time || s.time > base.end.time).map((s) => s.name);
+    if (out.length) problems.push(`Taken outside the two base visits, so drift is only a guess: ${out.join(", ")}.`);
+    const low = stations.filter((s) => s.height < 0).map((s) => s.name);
+    if (low.length) problems.push(`Below the datum, which this tool is not made for: ${low.join(", ")}.`);
+  }
+  results = ok ? processSurvey(stations, { density, base }).map((r, i) => ({
+    ...r, id: String(i), density,
+    corrected: driftCorrection(r.reading, r.time, base.start, base.end),
+    difference: r.observedGravity - base.absoluteGravity, abs: base.absoluteGravity,
+    normal: normalGravity(r.latitude), freeAir: freeAirCorrection(r.height), slab: bouguerCorrection(r.height, density),
+  })) : [];
+  $("problems").innerHTML = problems.map((p) => `<li>${esc(p)}</li>`).join("");
+  const isExample = FIELDS.every((f) => $(f).value === EXAMPLE[f]);
+  $("note").textContent = isExample ? "Example survey with invented readings. Replace it with your own below." : results.length ? "Tap a station to see its working." : "Add stations below to draw your profile.";
+  if (!results.some((r) => r.id === picked)) picked = results.length ? results[Math.floor(results.length / 2)].id : "";
+  $("pick").innerHTML = results.map((r) => `<option value="${r.id}">${esc(r.name)}</option>`).join("");
+  $("pick").disabled = $("copy").disabled = !results.length;
+  $("said").textContent = "";
+  show();
+  try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(FIELDS.map((f) => [f, $(f).value])))); } catch {}
+}
+
+function show() {
+  $("pick").value = picked;
+  const r = results.find((x) => x.id === picked);
+  const line = (label, detail, value) => `<div><span>${label}<small>${detail}</small></span><b>${value}</b></div>`;
+  $("work").innerHTML = r ? [
+    line("Reading after drift", `${fmt(r.reading)} minus ${fmt(r.reading - r.corrected, 3)} of drift`, fmt(r.corrected)),
+    line("Observed gravity", `${fmt(r.abs)} at base, ${r.difference < 0 ? "minus" : "plus"} ${fmt(Math.abs(r.difference))}`, fmt(r.observedGravity)),
+    line("Subtract normal gravity", `at latitude ${fmt(r.latitude, 4)}°`, fmt(r.normal)),
+    line("Add free air correction", `0.3086 × ${fmt(r.height)} m`, fmt(r.freeAir)),
+    line("Subtract Bouguer correction", `0.04193 × ${fmt(r.density)} × ${fmt(r.height)} m`, fmt(r.slab)),
+    `<div class="ans"><span>Bouguer anomaly</span><b>${fmt(r.bouguerAnomaly)} mGal</b></div>`,
+  ].join("") : "<p>The working appears here once the survey has a station and complete base readings.</p>";
+  $("out").innerHTML = results.map((x) => `<tr data-id="${x.id}" class="${x.id === picked ? "on" : ""}"><td>${esc(x.name)}</td><td>${fmt(x.height)}</td><td>${fmt(x.observedGravity)}</td><td>${fmt(x.bouguerAnomaly)}</td></tr>`).join("") || `<tr><td colspan="4">No results yet.</td></tr>`;
+  draw();
+}
+
+const xs = () => {
+  const w = $("chart").clientWidth, L = 46, R = 24, n = results.length;
+  return results.map((_, i) => (n === 1 ? (L + w - R) / 2 : L + 14 + ((w - L - R - 28) * i) / (n - 1)));
+};
+function ticks(lo, hi) {
+  const raw = (hi - lo) / 4, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((k) => k * p).find((s) => s >= raw);
+  const a = Math.floor(lo / step) * step, out = [];
+  for (let v = a; v < hi + step * 0.999; v += step) out.push(v);
+  return { out, d: Math.max(0, -Math.floor(Math.log10(step))) };
+}
+function draw() {
+  const svg = $("chart"), w = svg.clientWidth, H = 380;
+  if (!w) return;
+  svg.setAttribute("viewBox", `0 0 ${w} ${H}`);
+  if (!results.length) { svg.innerHTML = `<rect y="300" width="${w}" height="80" fill="var(--earth)"/>`; return; }
+  const x = xs(), v = results.map((r) => r.bouguerAnomaly), h = results.map((r) => r.height);
+  let lo = Math.min(...v), hi = Math.max(...v);
+  if (hi - lo < 0.1) { lo -= 0.5; hi += 0.5; }
+  const T = ticks(lo, hi), a = T.out[0], b = T.out.at(-1), y = (q) => 212 - ((q - a) / (b - a)) * 172;
+  const h0 = Math.min(...h), h1 = Math.max(...h), g = (q) => 322 - (h1 === h0 ? 20 : ((q - h0) / (h1 - h0)) * 44);
+  const i = results.findIndex((r) => r.id === picked);
+  const every = Math.ceil((results.length * 44) / (w - 70));
+  let s = `<text x="0" y="16">Bouguer anomaly (mGal)</text>`;
+  s += T.out.map((t) => `<path d="M46 ${y(t)}H${w}" stroke="var(--rule)"/><text class="q" x="38" y="${y(t) + 4}" text-anchor="end">${fmt(t, T.d)}</text>`).join("");
+  s += `<text x="0" y="246">Ground height, ${fmt(h0, 0)} to ${fmt(h1, 0)} m</text>`;
+  s += `<path d="M0 ${H}V${g(h[0])}${x.map((q, k) => `L${q} ${g(h[k])}`).join("")}L${w} ${g(h.at(-1))}V${H}Z" fill="var(--earth)"/>`;
+  s += `<path d="M${x[i]} ${y(v[i])}V${g(h[i])}" stroke="var(--line)" stroke-dasharray="3 4"/>`;
+  s += `<path d="${x.map((q, k) => `${k ? "L" : "M"}${q} ${y(v[k])}`).join("")}" fill="none" stroke="var(--line)" stroke-width="2" stroke-linejoin="round"/>`;
+  s += x.map((q, k) => `<circle cx="${q}" cy="${y(v[k])}" r="${k === i ? 8 : results.length > 60 ? 2.5 : 4.5}" fill="var(--line)" stroke="var(--bg)" stroke-width="2"/>`).join("");
+  s += x.map((q, k) => (k % every ? "" : `<text x="${q}" y="362" text-anchor="middle" style="fill:#fff">${esc(results[k].name.length > 6 ? results[k].name.slice(0, 5) + "…" : results[k].name)}</text>`)).join("");
+  const end = x[i] > w - 90 ? "end" : x[i] < 90 ? "start" : "middle";
+  s += `<text x="${x[i]}" y="${Math.max(34, y(v[i]) - 15)}" text-anchor="${end}" style="font-weight:700;font-size:16px;paint-order:stroke;stroke:var(--bg);stroke-width:5px">${fmt(v[i])}</text>`;
+  svg.innerHTML = s;
+}
+
+const choose = (id) => { if (id !== undefined && id !== picked) { picked = id; show(); } };
+const near = (e) => {
+  if (!results.length) return;
+  const p = e.clientX - $("chart").getBoundingClientRect().left, x = xs();
+  choose(results[x.reduce((m, q, k) => (Math.abs(q - p) < Math.abs(x[m] - p) ? k : m), 0)].id);
+};
+$("chart").addEventListener("click", near);
+$("chart").addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") near(e); });
+$("out").addEventListener("click", (e) => choose(e.target.closest("tr")?.dataset.id));
+$("pick").addEventListener("change", (e) => choose(e.target.value));
+FIELDS.forEach((f) => $(f).addEventListener("input", () => { $("undo").hidden = true; run(); }));
+
+const read = () => Object.fromEntries(FIELDS.map((f) => [f, $(f).value]));
+const write = (o) => { FIELDS.forEach((f) => { if (typeof o[f] === "string") $(f).value = o[f]; }); run(); };
+const swap = (o) => { before = read(); write(o); $("undo").hidden = false; };
+$("example").addEventListener("click", () => swap(EXAMPLE));
+$("clear").addEventListener("click", () => { swap({ rows: "" }); $("rows").focus(); });
+$("undo").addEventListener("click", () => { write(before); $("undo").hidden = true; });
+$("copy").addEventListener("click", async () => {
+  const head = ["Station", "Latitude", "Height (m)", "Observed gravity (mGal)", "Normal gravity (mGal)", "Free air correction (mGal)", "Bouguer correction (mGal)", "Bouguer anomaly (mGal)"];
+  const text = [head, ...results.map((r) => [r.name, r.latitude, r.height, ...[r.observedGravity, r.normal, r.freeAir, r.slab, r.bouguerAnomaly].map((n) => n.toFixed(3))])].map((l) => l.join("\t")).join("\n");
+  try { await navigator.clipboard.writeText(text); $("said").textContent = "Copied. Paste it into a spreadsheet."; }
+  catch { $("said").textContent = "Your browser blocked copying. Select the table and copy it by hand."; }
+});
+
+let saved = null;
+try { saved = JSON.parse(localStorage.getItem(KEY)); } catch {}
+write({ ...EXAMPLE, ...(saved && typeof saved === "object" ? saved : {}) });
+const ro = new ResizeObserver(draw);
+ro.observe($("chart"));
+}
+</script>
+</body>
+</html>

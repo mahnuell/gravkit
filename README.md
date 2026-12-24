@@ -4,6 +4,10 @@ Gravity survey corrections in JavaScript. Turn field gravimeter readings into fr
 
 **Status:** in development. All functions work and are tested, but the package is not on npm yet.
 
+## Try it
+
+Open the [gravity survey calculator](https://mahnuell.github.io/gravkit/), paste your stations and see the working for each one. It runs in the browser, on a phone too.
+
 ## Functions
 
 * `driftCorrection` removes linear instrument drift using two base station readings
